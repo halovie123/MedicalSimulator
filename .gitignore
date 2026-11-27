@@ -3,3 +3,6 @@ app/build/
 .idea/
 local.properties
 *.apk
+
+# Local code-index cache
+.codegraph/
