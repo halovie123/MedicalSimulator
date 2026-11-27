@@ -21,15 +21,15 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * PPG morphology page (Pi: ui/frames/neural_frame.py): fitted Gaussian, LSM-GAN, PSF-GAN and APFT-GAN windows.
+ * PPG morphology page (Pi: ui/frames/neural_frame.py): fitted Gaussian, LSM-GAN and APFT-GAN windows.
  * The models run on the Pi (its worker process); the phone only chooses the source and its settings, asks for a
  * new sequence, plays it on the LEDs and shows the Pi's preview (v3 "pv" parts) or the live output.
  * Save to Recordings writes the window into the Pi's Recordings list; Export CSV has the Pi send the window's
  * CSV as "nnx" parts, rebuilt here and saved where the user picks (Android's document picker).
  */
 public class NeuralPage extends Page {
-    private static final String[] MODES = {"Gaussian (fitted)", "LSM-GAN", "PSF-GAN", "APFT-GAN"};
-    private static final String[] MODE_KEYS = {"fitted", "lsm", "psf", "apft"};
+    private static final String[] MODES = {"Gaussian (fitted)", "LSM-GAN", "APFT-GAN"};
+    private static final String[] MODE_KEYS = {"fitted", "lsm", "apft"};
     private static final String[] PROFILES = {"With notch", "No notch"};
     private static final float SEEK_MAX = 22f;
 

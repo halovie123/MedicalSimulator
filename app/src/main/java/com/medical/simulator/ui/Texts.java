@@ -141,7 +141,6 @@ public final class Texts {
         put("ac", "IR AC / mV", "AC IR / mV");
         put("fitted", "Fitted Gaussian", "Gaussian đã fit");
         put("lsm", "LSM-GAN · exploratory", "LSM-GAN · thăm dò");
-        put("psf", "PSF-GAN · experimental", "PSF-GAN · thử nghiệm");
         put("apft", "APFT-GAN · ~1 min", "APFT-GAN · ~1 phút");
         put("with_notch", "Visible notch", "Có notch rõ");
         put("no_notch", "No visible notch", "Không có notch rõ");
