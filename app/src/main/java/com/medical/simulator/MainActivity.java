@@ -372,7 +372,7 @@ public class MainActivity extends AppCompatActivity implements Page.Host, MqttLi
     }
 
     private void connectRemote(@NonNull RemoteSettings settings) {
-        if (ble.isConnected()) ble.disconnectAndClose();
+        if (ble.isConnected() || ble.isReconnecting()) ble.disconnectAndClose();   // also stops a BLE reconnect loop
         switchLink(Link.MQTT);
         piOnline = false;
         deviceName = settings.deviceId + (settings.tls ? "" : " · " + Texts.t("tls_off"));

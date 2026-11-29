@@ -93,6 +93,14 @@ public class RpiBleManager extends BleManager {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     @Nullable private volatile RemoteListener remoteListener;
 
+    // ─── Automatic reconnect (main thread only) ───────────────────────
+    // The Pi the user chose; cleared when the user disconnects. After a link loss the manager reconnects to it by
+    // itself (ReconnectBackoff) until it succeeds, the user disconnects, or the app switches to the internet link.
+    @Nullable private BluetoothDevice target;
+    private final ReconnectBackoff backoff = new ReconnectBackoff();
+    private boolean reconnecting;
+    private final Runnable reconnectAttempt = this::attemptReconnect;
+
     // ─── GATT characteristics ─────────────────────────────────────────
     @Nullable private BluetoothGattCharacteristic writeCharacteristic;
     @Nullable private BluetoothGattCharacteristic notifyCharacteristic;  // waveform PPG
@@ -175,21 +183,52 @@ public class RpiBleManager extends BleManager {
     // ─── Connection ───────────────────────────────────────────────────
 
     public void connectToDevice(@NonNull BluetoothDevice device) {
+        mainHandler.removeCallbacks(reconnectAttempt);
+        target = device;
+        reconnecting = false;
+        backoff.reset();
+        connectOnce(device);
+    }
+
+    private void connectOnce(@NonNull BluetoothDevice device) {
         connectionState.postValue(ConnectionState.CONNECTING);
         connect(device)
                 .retry(5, 300)
                 // This is an explicit user-selected device from the scan list.
                 // AutoConnect can defer the GATT session for minutes on some
                 // Android/BlueZ combinations, which made the first slider
-                // edits appear frozen.
+                // edits appear frozen. Reconnects after a link loss use the
+                // same direct connect, repeated on a bounded backoff.
                 .useAutoConnect(false)
                 .timeout(15_000)
                 .fail((dev, status) -> {
-                    Log.e(TAG, "Connection failed: " + status);
+                    Log.e(TAG, "Connection failed: " + status + (reconnecting ? " (reconnect)" : ""));
                     connectionState.postValue(ConnectionState.DISCONNECTED);
-                    errorEvent.postValue("Kết nối thất bại (code " + status + ")");
+                    if (reconnecting) scheduleReconnect();      // keep trying quietly, no toast per attempt
+                    else errorEvent.postValue("Kết nối thất bại (code " + status + ")");
                 })
                 .enqueue();
+    }
+
+    /** The link dropped without the user asking: try again after the next backoff delay. */
+    private void scheduleReconnect() {
+        if (target == null) return;
+        reconnecting = true;
+        long delay = backoff.nextDelayMs();
+        Log.w(TAG, "Link lost: reconnect attempt " + backoff.attempts() + " in " + delay + " ms");
+        mainHandler.removeCallbacks(reconnectAttempt);
+        mainHandler.postDelayed(reconnectAttempt, delay);
+    }
+
+    private void attemptReconnect() {
+        BluetoothDevice device = target;
+        if (device == null || isConnected()) return;
+        connectOnce(device);
+    }
+
+    /** True while the manager is waiting for, or running, an automatic reconnect. */
+    public boolean isReconnecting() {
+        return reconnecting;
     }
 
     public void sendCommand(@NonNull String jsonCommand) {
@@ -289,7 +328,12 @@ public class RpiBleManager extends BleManager {
         return out.toString();
     }
 
+    /** Disconnect on purpose: no automatic reconnect afterwards. Safe to call when not connected. */
     public void disconnectAndClose() {
+        target = null;
+        reconnecting = false;
+        backoff.reset();
+        mainHandler.removeCallbacks(reconnectAttempt);
         disconnect().enqueue();
     }
 
@@ -411,6 +455,9 @@ public class RpiBleManager extends BleManager {
                 Log.w(TAG, "Pi has no v3 page characteristics: only Monitor setpoints can be driven");
             }
 
+            if (reconnecting) Log.d(TAG, "Reconnected after " + backoff.attempts() + " attempt(s)");
+            reconnecting = false;
+            backoff.reset();
             connectionState.postValue(ConnectionState.CONNECTED);
             // Flush edits made while the connection was negotiating services.
             drainCommandQueue();
@@ -428,6 +475,8 @@ public class RpiBleManager extends BleManager {
                 commandWriteInFlight = false;
             }
             connectionState.postValue(ConnectionState.DISCONNECTED);
+            // Called on every disconnection; target is null when the user disconnected on purpose.
+            if (target != null) mainHandler.post(RpiBleManager.this::scheduleReconnect);
         }
     }
 
