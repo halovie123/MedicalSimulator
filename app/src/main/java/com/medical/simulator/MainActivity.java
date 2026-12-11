@@ -30,7 +30,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.medical.simulator.ble.RpiBleManager;
-import com.medical.simulator.pages.CalibrationPage;
 import com.medical.simulator.pages.MonitorPage;
 import com.medical.simulator.pages.NeuralPage;
 import com.medical.simulator.pages.Page;
@@ -65,7 +64,7 @@ import java.util.Map;
 
 /**
  * Remote control for the Raspberry Pi PPG simulator, laid out like the Pi app: a navigation rail with the same
- * four pages (Monitor, Calibration, Recordings, PPG morphology) and the Signal setup, the page area, and the
+ * three pages (Monitor, Recordings, PPG morphology) and the Signal setup, the page area, and the
  * footer with the output mode and engine counters. Every action goes to the Pi over BLE, or over the internet
  * through an MQTT broker (remote/MqttLink.java, same payloads), and every value shown comes back from it; the
  * phone generates no signal and runs no model.
@@ -154,12 +153,13 @@ public class MainActivity extends AppCompatActivity implements Page.Host, MqttLi
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(buildShell());
-        enterFullscreen();
+        // The pages of the Pi's final build (its ui/pages.py), in rail order; the rail is built from this list.
+        // Branch archive/full-features-2026-12-11 keeps the Calibration page.
         pages.add(new MonitorPage(this, this));
-        pages.add(new CalibrationPage(this, this));
         pages.add(new RecordingsPage(this, this));
         pages.add(new NeuralPage(this, this));
+        setContentView(buildShell());
+        enterFullscreen();
         setup = new SignalSetupDialog(this, this);
         showPage(pages.get(0), false);
 
@@ -253,13 +253,7 @@ public class MainActivity extends AppCompatActivity implements Page.Host, MqttLi
         btIcon = railButton(rail, "bt", R.drawable.ic_nav_bluetooth, v -> onBluetoothTapped());
         View gap = new View(this);
         rail.addView(gap, Ui.lp(1, Ui.dp(this, 8)));
-        String[] views = {"monitor", "calibration", "recordings", "neural"};
-        int[] icons = {R.drawable.ic_nav_monitor, R.drawable.ic_nav_calibration, R.drawable.ic_nav_recordings,
-                R.drawable.ic_nav_morphology};
-        for (int i = 0; i < views.length; i++) {
-            final int index = i;
-            railButton(rail, views[i], icons[i], v -> showPage(pages.get(index), true));
-        }
+        for (Page page : pages) railButton(rail, page.view(), page.icon(), v -> showPage(page, true));
         rail.addView(Ui.space(this), Ui.lp(1, 0, 1f));
         railButton(rail, "settings", R.drawable.ic_nav_sliders, v -> setup.show());
         root.addView(rail, Ui.lp(Ui.dp(this, 50), LinearLayout.LayoutParams.MATCH_PARENT));
@@ -711,7 +705,7 @@ public class MainActivity extends AppCompatActivity implements Page.Host, MqttLi
         }
     }
 
-    /** Later values win; nested page objects ({"cal": {...}}) are merged key by key. */
+    /** Later values win; nested page objects ({"nn": {...}}) are merged key by key. */
     private static void merge(JSONObject into, JSONObject from) {
         try {
             for (Iterator<String> it = from.keys(); it.hasNext(); ) {

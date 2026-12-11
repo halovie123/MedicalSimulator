@@ -9,7 +9,9 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
+import com.medical.simulator.R;
 import com.medical.simulator.remote.Streams;
 import com.medical.simulator.ui.Choice;
 import com.medical.simulator.ui.LaneView;
@@ -21,15 +23,49 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * PPG morphology page (Pi: ui/frames/neural_frame.py): fitted Gaussian, LSM-GAN and APFT-GAN windows.
- * The models run on the Pi (its worker process); the phone only chooses the source and its settings, asks for a
- * new sequence, plays it on the LEDs and shows the Pi's preview (v3 "pv" parts) or the live output.
+ * PPG morphology page (Pi: ui/frames/neural_frame.py): Real reference, LSM-GAN and APFT-GAN windows.
+ * The window is made on the Pi (the GAN models in its worker process); the phone only chooses the source and its
+ * settings, asks for a new sequence, plays it on the LEDs and shows the Pi's preview (v3 "pv" parts) or the live
+ * output. The fitted-Gaussian source is kept on branch archive/full-features-2026-12-11 (the Monitor page plays
+ * the three-Gaussian shape).
  * Save to Recordings writes the window into the Pi's Recordings list; Export CSV has the Pi send the window's
  * CSV as "nnx" parts, rebuilt here and saved where the user picks (Android's document picker).
  */
 public class NeuralPage extends Page {
-    private static final String[] MODES = {"Gaussian (fitted)", "LSM-GAN", "APFT-GAN"};
-    private static final String[] MODE_KEYS = {"fitted", "lsm", "apft"};
+    /** How a source takes the heart rate: one requested HR, an HR min-max range, or none. */
+    private enum HrControl { SINGLE, RANGE, NONE }
+
+    /**
+     * The sources of the Pi's menu (core/waveform_sources.py there), in its order: which controls apply and
+     * whether the TX card draws the window over the real sequence it is compared with.
+     */
+    private enum Source {
+        REAL_REFERENCE("Real reference", "real", HrControl.SINGLE, true, false),
+        LSM_GAN("LSM-GAN", "lsm", HrControl.NONE, false, true),
+        APFT_GAN("APFT-GAN", "apft", HrControl.RANGE, false, true);
+
+        final String key;            // the Pi's nn.mode
+        final String labelKey;       // Texts key of the menu label
+        final HrControl hr;
+        final boolean usesProfile;   // the notch-profile menu applies
+        final boolean hasReference;  // a second TX lane: the real sequence the window is compared with
+
+        Source(String key, String labelKey, HrControl hr, boolean usesProfile, boolean hasReference) {
+            this.key = key;
+            this.labelKey = labelKey;
+            this.hr = hr;
+            this.usesProfile = usesProfile;
+            this.hasReference = hasReference;
+        }
+
+        /** The source the Pi names, or null for one this build does not offer (an older Pi app). */
+        @Nullable
+        static Source of(String key) {
+            for (Source s : values()) if (s.key.equals(key)) return s;
+            return null;
+        }
+    }
+
     private static final String[] PROFILES = {"With notch", "No notch"};
     private static final float SEEK_MAX = 22f;
 
@@ -41,7 +77,7 @@ public class NeuralPage extends Page {
     private final SeekBar seek;
     private final LaneView txView;
     private final Preview preview = new Preview();
-    private String modeName = MODES[0];
+    private Source source = Source.REAL_REFERENCE;
     private boolean busy, playing, canPlay, seekDragging;
     private float seekValue;
 
@@ -65,7 +101,7 @@ public class NeuralPage extends Page {
 
         // ── waveform source ──
         LinearLayout tools = Ui.row(c);
-        mode = new Choice(c, modeLabels(), i -> host.send(pageCommand("nn", "mode", MODES[i])));
+        mode = new Choice(c, sourceLabels(), i -> host.send(pageCommand("nn", "mode", Source.values()[i].key)));
         tools.addView(mode.button, Ui.lp(Ui.dp(c, 132), Ui.dp(c, Ui.TOOL_H)));
         profile = new Choice(c, profileLabels(), i -> host.send(pageCommand("nn", "prof", PROFILES[i])));
         LinearLayout.LayoutParams pp = Ui.lp(Ui.dp(c, 110), Ui.dp(c, Ui.TOOL_H));
@@ -77,7 +113,7 @@ public class NeuralPage extends Page {
         gp.leftMargin = Ui.dp(c, 5);
         tools.addView(generateBtn, gp);
         sourceTitle = cardTitle();
-        LinearLayout source = section(sourceTitle, tools);
+        LinearLayout sourceCard = section(sourceTitle, tools);
         LinearLayout row = Ui.row(c);
         hr = ValueControl.inline(c, "", 40, 180, 1, 0, 75);
         lo = ValueControl.inline(c, "", 60, 100, 1, 0, 70);
@@ -96,10 +132,10 @@ public class NeuralPage extends Page {
             lp.rightMargin = Ui.dp(c, 4);
             row.addView(all[i], lp);
         }
-        source.addView(row);
+        sourceCard.addView(row);
         LinearLayout.LayoutParams sl = Ui.lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         sl.bottomMargin = Ui.dp(c, 4);
-        root.addView(source, sl);
+        root.addView(sourceCard, sl);
 
         // ── TX (preview or live) and RX ──
         LinearLayout plots = Ui.row(c);
@@ -126,11 +162,7 @@ public class NeuralPage extends Page {
         txTitle = cardTitle();
         LinearLayout tx = section(txTitle, txTools);
         txView = new LaneView(c);
-        txView.setLaneCount(2);
-        txView.lane(0).color = Ui.IR;
-        txView.lane(1).color = Ui.PLOT_TEXT;
-        txView.lane(0).detail = "mV";
-        txView.lane(1).detail = "mV";
+        setTxLanes(source.hasReference ? 2 : 1);
         LinearLayout holder = Ui.plotHolder(c);
         holder.addView(txView, Ui.lp(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         tx.addView(holder, Ui.lp(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -149,10 +181,25 @@ public class NeuralPage extends Page {
 
     @Override public String view() { return "neural"; }
 
-    private static String[] modeLabels() {
-        String[] out = new String[MODE_KEYS.length];
-        for (int i = 0; i < out.length; i++) out[i] = Texts.t(MODE_KEYS[i]);
+    @Override public int icon() { return R.drawable.ic_nav_morphology; }
+
+    private static String[] sourceLabels() {
+        Source[] sources = Source.values();
+        String[] out = new String[sources.length];
+        for (int i = 0; i < out.length; i++) out[i] = Texts.t(sources[i].labelKey);
         return out;
+    }
+
+    /** One TX lane (the window) or two (a GAN window over its real sequence), as the Pi's TX card draws. */
+    private void setTxLanes(int count) {
+        int n = Math.max(1, Math.min(2, count));
+        if (txView.laneCount() == n) return;
+        txView.setLaneCount(n);
+        int[] colors = {Ui.IR, Ui.PLOT_TEXT};
+        for (int i = 0; i < n; i++) {
+            txView.lane(i).color = colors[i];
+            txView.lane(i).detail = "mV";
+        }
     }
 
     private static String[] profileLabels() {
@@ -163,7 +210,7 @@ public class NeuralPage extends Page {
     public void refreshTexts() {
         title.setText(Texts.t("nn_title"));
         sourceTitle.setText(Texts.t("source"));
-        mode.setLabels(modeLabels());
+        mode.setLabels(sourceLabels());
         profile.setLabels(profileLabels());
         generateBtn.setText(Texts.t("generate"));
         saveRecBtn.setText(Texts.t("save_rec"));
@@ -181,7 +228,7 @@ public class NeuralPage extends Page {
 
     /** APFT-GAN takes an HR range (min, max) instead of one requested HR, as on the Pi. */
     private void layoutControls() {
-        boolean range = "APFT-GAN".equals(modeName);
+        boolean range = source.hr == HrControl.RANGE;
         hr.setVisibility(range ? View.GONE : View.VISIBLE);
         lo.setVisibility(range ? View.VISIBLE : View.GONE);
         hi.setVisibility(range ? View.VISIBLE : View.GONE);
@@ -194,9 +241,8 @@ public class NeuralPage extends Page {
         generateBtn.setEnabled(!busy);
         saveRecBtn.setEnabled(canPlay);
         exportBtn.setEnabled(canPlay && transfer.id == 0);
-        boolean gan = !MODES[0].equals(modeName);
-        profile.button.setEnabled(!gan);
-        boolean hrOn = !busy && !"LSM-GAN".equals(modeName);
+        profile.button.setEnabled(source.usesProfile);
+        boolean hrOn = !busy && source.hr != HrControl.NONE;
         hr.setEnabled(hrOn);
         lo.setEnabled(hrOn);
         hi.setEnabled(hrOn);
@@ -207,11 +253,13 @@ public class NeuralPage extends Page {
         super.onPart(kind, part);
         switch (kind) {
             case "nn": {
-                String m = part.optString("mode", modeName);
-                for (int i = 0; i < MODES.length; i++) if (MODES[i].equals(m)) mode.select(i);
-                if (!m.equals(modeName)) {
-                    modeName = m;
-                    layoutControls();
+                Source reported = Source.of(part.optString("mode", source.key));
+                if (reported != null) {     // a source this build does not offer leaves the menu as it is
+                    mode.select(reported.ordinal());
+                    if (reported != source) {
+                        source = reported;
+                        layoutControls();
+                    }
                 }
                 profile.select("No notch".equals(part.optString("prof")) ? 1 : 0);
                 hr.setRemote(part.optDouble("hr", hr.value()));
@@ -236,7 +284,9 @@ public class NeuralPage extends Page {
                 break;
             case "tx": {
                 JSONArray lanes = part.optJSONArray("l");
-                for (int i = 0; lanes != null && i < Math.min(2, lanes.length()); i++) {
+                if (lanes == null) break;
+                setTxLanes(lanes.length());     // Real reference draws one lane, a GAN window two
+                for (int i = 0; i < txView.laneCount(); i++) {
                     JSONArray lane = lanes.optJSONArray(i);
                     if (lane != null) txView.lane(i).title = lane.optString(0, "");
                 }
@@ -321,7 +371,8 @@ public class NeuralPage extends Page {
         if (playing && s.txLive(1500)) {
             txView.setAxis(-8f, 0f);
             s.fill(txView.lane(0), s.txIr, false);
-            s.fill(txView.lane(1), s.txRed, false);     // the real reference at the same clip time
+            // A GAN window's real sequence at the same clip time (the Pi sends none for Real reference).
+            if (txView.laneCount() > 1) s.fill(txView.lane(1), s.txRed, false);
         } else {
             txView.setAxis(seekValue, seekValue + 8f);
             preview.fill(txView, seekValue);

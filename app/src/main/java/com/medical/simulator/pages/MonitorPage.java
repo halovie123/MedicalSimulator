@@ -1,6 +1,7 @@
 package com.medical.simulator.pages;
 
 import android.content.Context;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -8,9 +9,9 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
+import com.medical.simulator.R;
 import com.medical.simulator.ble.RpiBleManager;
 import com.medical.simulator.remote.Streams;
-import com.medical.simulator.ui.Choice;
 import com.medical.simulator.ui.LaneView;
 import com.medical.simulator.ui.Texts;
 import com.medical.simulator.ui.Ui;
@@ -21,14 +22,15 @@ import org.json.JSONObject;
 
 /**
  * Classic / Monitor page (Pi: ui/frames/pathology_frame.py): output status, Record CSV and Start output,
- * the TX plot with the condition and 3-Gaussian controls, the RX plot with the pulse tone, and the heart
- * rate, SpO₂ target, respiration and noise setpoints. There is no PI setpoint, as on the Pi.
+ * the TX plot with the condition the Pi runs (Normal, read-only), the RX plot with the pulse tone, and the heart
+ * rate, SpO₂ target, respiration and noise setpoints. There is no PI setpoint, as on the Pi. The condition menu and
+ * the 3-Gaussian button are kept on branch archive/full-features-2026-12-11.
  */
 public class MonitorPage extends Page {
     private final View dot;
-    private final TextView statusTitle, statusDetail, txTitle;
-    private final Button recordBtn, runBtn, gaussBtn, beepBtn;
-    private final Choice condition;
+    private final TextView statusTitle, statusDetail, txTitle, conditionChip;
+    private final Button recordBtn, runBtn, beepBtn;
+    private int condition;          // the condition index the Pi reports (models/ppg_model.py; Normal = 0)
     private final LaneView txView;
     private final ValueControl hr, spo2, rr, noise;
     private boolean running, recording, beep = true;
@@ -62,13 +64,12 @@ public class MonitorPage extends Page {
         LinearLayout panels = Ui.row(c);
         panels.setGravity(0);
         LinearLayout txTools = Ui.row(c);
-        condition = new Choice(c, Texts.conditions(), i -> host.send(obj("condition", i)));
-        txTools.addView(condition.button, Ui.lp(Ui.dp(c, 104), Ui.dp(c, Ui.TOOL_H)));
-        gaussBtn = Ui.outline(c, Texts.t("gauss"), Ui.TOOL_TEXT);
-        gaussBtn.setOnClickListener(v -> host.send(obj("gauss", true)));
-        LinearLayout.LayoutParams gp = Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(c, Ui.TOOL_H));
-        gp.leftMargin = Ui.dp(c, 5);
-        txTools.addView(gaussBtn, gp);
+        // A label, not a menu: the Pi offers Normal only and ignores any other "condition".
+        conditionChip = Ui.line(c, "", Ui.TOOL_TEXT, true, Ui.OK);
+        conditionChip.setGravity(Gravity.CENTER);
+        conditionChip.setBackground(Ui.round(c, Ui.OK_BG, 0, 4));
+        conditionChip.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), 0);
+        txTools.addView(conditionChip, Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(c, Ui.TOOL_H)));
         txTitle = cardTitle();
         LinearLayout tx = section(txTitle, txTools);
         txView = new LaneView(c);
@@ -125,6 +126,8 @@ public class MonitorPage extends Page {
 
     @Override public String view() { return "monitor"; }
 
+    @Override public int icon() { return R.drawable.ic_nav_monitor; }
+
     @Override
     public void refreshTexts() {
         txTitle.setText(Texts.t("tx_card"));
@@ -133,10 +136,14 @@ public class MonitorPage extends Page {
         spo2.setTitle(Texts.t("spo2"));
         rr.setTitle(Texts.t("rr"));
         noise.setTitle(Texts.t("noise"));
-        int selected = condition.selected();
-        condition.setLabels(Texts.conditions());
-        condition.select(selected);
+        paintCondition();
         paintButtons();
+    }
+
+    /** The chip names the condition the Pi reports, in the Pi's language. */
+    private void paintCondition() {
+        String[] names = Texts.conditions();
+        conditionChip.setText(condition >= 0 && condition < names.length ? names[condition] : String.valueOf(condition));
     }
 
     private void paintButtons() {
@@ -161,7 +168,10 @@ public class MonitorPage extends Page {
             if (s.rr != null) rr.setRemote(s.rr);
             if (s.noise != null) noise.setRemote(s.noise);
         }
-        if (s.condition != null) condition.select(s.condition);
+        if (s.condition != null && s.condition != condition) {
+            condition = s.condition;
+            paintCondition();
+        }
         paintButtons();
     }
 

@@ -6,6 +6,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -50,6 +51,10 @@ public abstract class Page {
     /** The Pi's name for this page in the "view" command. */
     public abstract String view();
 
+    /** This page's icon on the navigation rail. */
+    @DrawableRes
+    public abstract int icon();
+
     public View root() { return root; }
 
     public void onShow() {}
@@ -71,19 +76,14 @@ public abstract class Page {
     /** Labels changed language (the Pi's language). */
     public abstract void refreshTexts();
 
-    /**
-     * True: the RX lanes draw the AC part only (DC level removed), as on the Pi. The Calibration page keeps the
-     * received levels, since there the received DC is checked against the sent level.
-     */
-    protected boolean rxAcOnly() { return true; }
-
     /** ~20 times a second while shown: redraw the plots. */
     public void tick() {
         if (rxView == null) return;
         Streams s = host.streams();
         if (s.rxLive(1500)) {
-            s.fill(rxView.lane(0), s.rxIr, true, rxAcOnly());
-            s.fill(rxView.lane(1), s.rxRed, true, rxAcOnly());
+            // The AC part only (each lane's DC level removed), as on the Pi.
+            s.fill(rxView.lane(0), s.rxIr, true, true);
+            s.fill(rxView.lane(1), s.rxRed, true, true);
         } else {
             rxView.lane(0).clear();
             rxView.lane(1).clear();

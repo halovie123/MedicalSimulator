@@ -17,15 +17,15 @@ cd MedicalSimulator
 
 ## Chức năng chính
 
-Giao diện giống app trên Raspberry Pi: thanh điều hướng bên trái với cùng 4 trang và Signal setup, chân trang hiển thị trạng thái kết nối (`Connected · Bluetooth/Internet · <mã Pi>`), chế độ đầu ra (HARDWARE / DRY RUN / NO DAC) và bộ đếm Buffer, Lost, Clipped của Pi. Mọi thao tác được gửi sang Pi; mọi giá trị hiển thị do Pi gửi về. Điện thoại không tự tạo tín hiệu và không chạy mô hình.
+Giao diện giống app trên Raspberry Pi (bản chốt): thanh điều hướng bên trái với cùng 3 trang và Signal setup, chân trang hiển thị trạng thái kết nối (`Connected · Bluetooth/Internet · <mã Pi>`), chế độ đầu ra (HARDWARE / DRY RUN / NO DAC) và bộ đếm Buffer, Lost, Clipped của Pi. Mọi thao tác được gửi sang Pi; mọi giá trị hiển thị do Pi gửi về. Điện thoại không tự tạo tín hiệu và không chạy mô hình.
 
 Giao diện gọn cho màn hình điện thoại nằm ngang: mỗi ô thông số có hai dòng (tên, khoảng giá trị và giá trị; rồi `−` slider `+`), nút trang cao 28 dp, nút trong thẻ cao 24 dp (`Ui.ACTION_H`, `Ui.TOOL_H`), nên đồ thị TX/RX chiếm phần lớn chiều cao. Chân trang không hiện tên broker (Tailscale/EMQX).
 
-- **Classic / Monitor:** Start/Stop output, Record/Save CSV (file lưu trên Pi), chế độ bệnh lý, 3-Gaussian, tiếng bíp, nhịp tim, SpO₂ mục tiêu, nhịp thở, mức nhiễu (Noise, 0–1 × AC; ô bị khoá khi Pi báo nhiễu do Signal setup đặt); đồ thị TX (IR/RED) và RX (OPT101 A4/A0) kèm nhịp và SpO₂ thu do Pi ước lượng. Làn RX chỉ vẽ phần AC: lấy mẫu trừ đi trung bình của làn trong 8 s (mức DC), giống Pi (`Streams.fill(..., removeDc)`, `Page.rxAcOnly()`); dòng tiêu đề làn hiện biên độ AC đỉnh-đỉnh do Pi gửi. Không còn thông số PI, giống app Pi.
-- **Calibration / RX:** tần số, mức IR/RED, biên độ sine, dung sai, Start/Stop, hiệu chuẩn SpO₂ thu; chấm đạt/không đạt của từng làn do Pi so khớp. Riêng trang này làn RX vẫn vẽ mức mV thu được (có DC), vì đây là chỗ so mức thu với mức phát.
+- **Classic / Monitor:** Start/Stop output, Record/Save CSV (file lưu trên Pi), nhãn tình trạng chỉ đọc (Pi chỉ chạy Normal), tiếng bíp, nhịp tim, SpO₂ mục tiêu, nhịp thở, mức nhiễu (Noise, 0–1 × AC; ô bị khoá khi Pi báo nhiễu do Signal setup đặt); đồ thị TX (IR/RED) và RX (OPT101 A4/A0) kèm nhịp và SpO₂ thu do Pi ước lượng. Làn RX chỉ vẽ phần AC: lấy mẫu trừ đi trung bình của làn trong 8 s (mức DC), giống Pi (`Streams.fill(..., removeDc)`); dòng tiêu đề làn hiện biên độ AC đỉnh-đỉnh do Pi gửi. Không còn thông số PI, giống app Pi.
 - **Recordings:** danh sách bản ghi CSV trên Pi, chọn, Play/Pause/Replay (Pi phát mã DAC đã ghi ra LED, thay cho Classic), thông số đã ghi tại vị trí phát, **Upload to DB** (chạm hai lần để xác nhận) gửi riêng tệp đang chọn lên cơ sở dữ liệu. Xoá bản ghi làm trên màn hình Pi.
-- **PPG morphology:** Fitted Gaussian, LSM-GAN, APFT-GAN (khoảng HR min–max), notch, HR, DC, AC, New sequence, Play LED · 30 s, vị trí xem. **Save to Recordings** lưu cửa sổ đang xem thành CSV trong Recordings của Pi; **Export CSV** nhận CSV (`time_s, ir_v, red_v`) từ Pi và lưu vào nơi người dùng chọn trên điện thoại. Mô hình chạy trên Pi; điện thoại chỉ điều khiển và hiển thị bản xem trước hoặc tín hiệu đang phát.
+- **PPG morphology:** Real reference (nhịp train thật đã xử lý, chỉnh HR, có / không notch, một làn TX, phát được ra LED), LSM-GAN, APFT-GAN (khoảng HR min–max), notch, HR, DC, AC, New sequence, Play LED · 30 s, vị trí xem. **Save to Recordings** lưu cửa sổ đang xem thành CSV trong Recordings của Pi; **Export CSV** nhận CSV (`time_s, ir_v, red_v`) từ Pi và lưu vào nơi người dùng chọn trên điện thoại. Mô hình chạy trên Pi; điện thoại chỉ điều khiển và hiển thị bản xem trước hoặc tín hiệu đang phát.
 - **Signal setup:** AC/DC từng kênh (0–1500 mV) và mức nhiễu.
+- **Đã bỏ khỏi bản chốt** (giống app Pi): trang Calibration / RX, menu tình trạng bệnh lý, nút 3-Gaussian và nguồn Fitted Gaussian. Bản đầy đủ nằm ở nhánh `archive/full-features-2026-12-11` của cả hai repo.
 - Chuyển trang trên điện thoại thì Pi chuyển theo, và ngược lại. Ngôn ngữ nhãn theo ngôn ngữ của app Pi (Anh/Việt). Điện thoại chỉ đi theo Pi khi trang trên Pi thực sự đổi (ai đó bấm trên màn hình Pi) và đã quá 2,5 s kể từ lần chuyển trang trên điện thoại. Nếu Pi vẫn báo trang cũ, tức là lệnh `view` bị mất (ví dụ khi kết nối MQTT chập chờn), điện thoại gửi lại lệnh đó, mỗi 1,5 s một lần, thay vì nhảy về trang của Pi (`FOLLOW_PI_AFTER_MS`, `VIEW_RESEND_MS` trong `MainActivity.java`).
 - Tự bỏ qua gói trạng thái cũ theo `seq`, gộp các thay đổi slider (tối đa 5 lệnh/giây mỗi nhóm) và tuần tự hóa lệnh BLE để tránh ghi đè trạng thái mới.
 
@@ -76,8 +76,8 @@ Các chế độ hỗ trợ: `Normal`, `Arrhythmia`, `Weak Perfusion`, `Vasocons
 Lệnh trang (v3), gửi trên Command cạnh các khóa v2 (chi tiết: `PPG_simulator_raspi/docs/ble_protocol.md`):
 
 ```json
-{"view":"calibration","origin":"android"}
-{"cal":{"ir":500,"red":500,"sw":100,"run":true},"origin":"android"}
+{"view":"neural","origin":"android"}
+{"nn":{"mode":"Real reference","prof":"With notch","hr":80,"play":true},"origin":"android"}
 {"nn":{"mode":"APFT-GAN","lo":70,"hi":80,"gen":true},"origin":"android"}
 {"rec":{"sel":"data_1.csv"},"origin":"android"}
 {"beep":false,"origin":"android"}
@@ -135,7 +135,7 @@ MedicalSimulator/
 │       │   ├── MainActivity.java          # thanh điều hướng, chân trang, BLE, gửi lệnh
 │       │   ├── DeviceScanDialog.java
 │       │   ├── ble/RpiBleManager.java      # v1–v3 characteristics
-│       │   ├── pages/                      # Monitor, Calibration, Recordings, Neural, Signal setup
+│       │   ├── pages/                      # Monitor, Recordings, Neural, Signal setup
 │       │   ├── remote/Streams.java         # 8 s TX/RX gần nhất từ Stream
 │       │   ├── remote/MqttLink.java        # đường Internet: cùng gói BLE qua broker MQTT
 │       │   ├── remote/RemoteDialog.java    # form broker, nhập CA

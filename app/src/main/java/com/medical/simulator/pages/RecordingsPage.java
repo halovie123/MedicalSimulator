@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
+import com.medical.simulator.R;
 import com.medical.simulator.remote.Streams;
 import com.medical.simulator.ui.LaneView;
 import com.medical.simulator.ui.Texts;
@@ -126,6 +127,8 @@ public class RecordingsPage extends Page {
     }
 
     @Override public String view() { return "recordings"; }
+
+    @Override public int icon() { return R.drawable.ic_nav_recordings; }
 
     @Override
     public void refreshTexts() {

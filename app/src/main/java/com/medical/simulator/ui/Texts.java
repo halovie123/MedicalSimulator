@@ -28,7 +28,6 @@ public final class Texts {
     static {
         // rail and footer
         put("monitor", "Classic / Monitor", "Cổ điển / Theo dõi");
-        put("calibration", "Calibration / RX", "Hiệu chuẩn / RX");
         put("recordings", "Recordings", "Bản ghi");
         put("neural", "PPG morphology", "Hình thái PPG");
         put("settings", "Signal setup", "Thiết lập tín hiệu");
@@ -93,24 +92,6 @@ public final class Texts {
         put("rr", "Respiration", "Nhịp thở");
         put("condition", "Condition", "Tình trạng");
         put("badge_red_manual", "RED AC manual", "Tách AC RED");
-        put("gauss", "3-Gaussian", "3-Gaussian");
-        // calibration
-        put("cal_title", "Calibration & acquisition", "Hiệu chuẩn & thu tín hiệu");
-        put("cal_subtitle", "Set IR/RED levels and Start; the dot blinks green while received = sent ± tolerance. Leaving stops it.",
-                "Đặt mức IR/RED rồi Bắt đầu; chấm xanh nhấp nháy khi mức thu = mức phát ± dung sai. Rời trang sẽ dừng.");
-        put("cal_controls", "Test signal (sent mV)", "Tín hiệu thử (mV phát)");
-        put("frequency", "Frequency Hz", "Tần số Hz");
-        put("ir_level", "IR level mV", "IR mức mV");
-        put("red_level", "RED level mV", "RED mức mV");
-        put("swing", "Sine amplitude ± mV", "Biên độ sine ± mV");
-        put("tolerance", "Tolerance ± mV", "Dung sai ± mV");
-        put("cal_start", "Start", "Bắt đầu");
-        put("cal_stop", "Stop", "Dừng");
-        put("cal_tx", "TX output (DAC mV)", "Tín hiệu phát TX (mV DAC)");
-        put("cal_rx", "RX received (OPT101 mV)", "Tín hiệu thu RX (mV OPT101)");
-        put("delta", "Δ = received − sent (mV)", "Δ = mức thu − mức phát (mV)");
-        put("spo2_cal", "SpO₂ calibration", "Hiệu chuẩn SpO₂");
-        put("cal_idle", "Output stopped", "Chưa phát");
         // recordings
         put("rec_title", "Recordings", "Bản ghi");
         put("rec_subtitle", "TX model commands recorded at 100 Hz. Playback sends those DAC commands to the LEDs, in place of Classic.",
@@ -132,14 +113,14 @@ public final class Texts {
                 "Bản ghi chỉ chứa lệnh mô hình TX. RX bên phải là ADC đọc lúc này, không thuộc bản ghi.");
         put("rec_rx", "Live RX · OPT101", "RX trực tiếp · OPT101");
         // neural
-        put("nn_title", "PPG · Gaussian and GAN sequences", "PPG · Gaussian và chuỗi GAN");
+        put("nn_title", "PPG · Real reference and GAN sequences", "PPG · Tham chiếu real và chuỗi GAN");
         put("generate", "New sequence", "Sinh đoạn mới");
         put("nn_hr", "Requested heart rate / bpm", "Nhịp tim yêu cầu / bpm");
         put("hr_min", "HR min / bpm", "HR tối thiểu / bpm");
         put("hr_max", "HR max / bpm", "HR tối đa / bpm");
         put("dc", "DC / mV", "DC / mV");
         put("ac", "IR AC / mV", "AC IR / mV");
-        put("fitted", "Fitted Gaussian", "Gaussian đã fit");
+        put("real", "Real reference", "Tham chiếu real");
         put("lsm", "LSM-GAN · exploratory", "LSM-GAN · thăm dò");
         put("apft", "APFT-GAN · ~1 min", "APFT-GAN · ~1 phút");
         put("with_notch", "Visible notch", "Có notch rõ");
